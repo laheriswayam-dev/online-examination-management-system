@@ -1,0 +1,75 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+*.p12
+*.pfx
+.vscode/
+.idea/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env*.local
+.env
+.env.*
+!.env.example
+
+# sqlite databases & backups
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+/backups/
+
+# temporary scratch files
+/scratch/
+
+# archives & large local screenshot captures
+*.zip
+*.tar.gz
+/MERIDIAN_Jury_Screenshots/
+/public/screenshots/
+/screenshot/
+
+# local agent skills & lockfile
+/.agents/
+/skills-lock.json
+
+# logs & test artifacts
+*.log
+/test-results/
+/playwright-report/
+
+# internal audit/jury docs & machine-specific helper scripts
+/AGENTS.md
+/MERIDIAN_*.md
+/jury-evidence/
+/scripts/capture-*.mjs
+/scripts/test-login.mjs
+/scripts/verify-*.js
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

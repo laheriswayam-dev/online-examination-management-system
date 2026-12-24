@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  email               String   @unique
+  passwordHash        String
+  fullName            String
+  role                String // "ADMIN" | "FACULTY" | "STUDENT"
+  matriculationNumber String?  @unique
+  department          String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  sessions     Session[]
+  examsCreated Exam[]            @relation("ExamsCreated")
+  attempts     ExamAttempt[]     @relation("StudentAttempts")
+  auditLogs    AuditLog[]
+  ruleChanges  ExamRuleVersion[] @relation("RuleChangeAuthor")
+
+  // Phase 2 & 14: Academic relationships
+  courseEnrollments     CourseEnrollment[]
+  facultyAssignments    FacultyCourseAssignment[]
+  reEvaluationsStudent  ReEvaluationRequest[]     @relation("StudentReEvaluations")
+  reEvaluationsReviewed ReEvaluationRequest[]     @relation("ReviewerReEvaluations")
+  notifications         Notification[]
+  examsPublished        Exam[]                    @relation("ExamsPublished")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  code         String   @unique // e.g. "CS301"
+  title        String // e.g. "Distributed Systems & Algorithms"
+  department   String // e.g. "Computer Science & Engineering"
+  semester     String   @default("Autumn 2026")
+  academicYear String   @default("2026-2027")
+  credits      Int      @default(3)
+  description  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  exams              Exam[]
+  enrollments        CourseEnrollment[]
+  facultyAssignments FacultyCourseAssignment[]
+  reEvaluations      ReEvaluationRequest[]
+}
+
+model CourseEnrollment {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  semester     String   @default("Autumn 2026")
+  academicYear String   @default("2026-2027")
+  status       String   @default("ENROLLED") // "ENROLLED" | "COMPLETED" | "DROPPED"
+  enrolledAt   DateTime @default(now())
+
+  @@unique([courseId, studentId])
+}
+
+model FacultyCourseAssignment {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  facultyId    String
+  faculty      User     @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  role         String   @default("PRIMARY_INSTRUCTOR") // "PRIMARY_INSTRUCTOR" | "CO_INSTRUCTOR" | "TEACHING_ASSISTANT"
+  semester     String   @default("Autumn 2026")
+  academicYear String   @default("2026-2027")
+  assignedAt   DateTime @default(now())
+
+  @@unique([courseId, facultyId])
+}
+
+model Exam {
+  id              String   @id @default(cuid())
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  durationMinutes Int // e.g. 60
+  startWindow     DateTime // Open time
+  endWindow       DateTime // Close time
+  totalMarks      Float    @default(100.0)
+  passMarks       Float    @default(40.0)
+  status          String   @default("DRAFT") // "DRAFT" | "SCHEDULED" | "ACTIVE" | "COMPLETED" | "ARCHIVED"
+
+  // Phase 5 & 10: Examination rules & publication
+  negativeMarkingEnabled Boolean   @default(false)
+  allowReEvaluation      Boolean   @default(true)
+  reEvaluationDeadline   DateTime?
+  isResultPublished      Boolean   @default(false)
+  resultsPublishedAt     DateTime?
+  resultsPublishedById   String?
+  resultsPublishedBy     User?     @relation("ExamsPublished", fields: [resultsPublishedById], references: [id])
+
+  createdById String
+  createdBy   User     @relation("ExamsCreated", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions     Question[]
+  rules         ExamRule[]
+  attempts      ExamAttempt[]
+  blueprint     ExamBlueprint?
+  reEvaluations ReEvaluationRequest[]
+}
+
+model ExamBlueprint {
+  id                           String   @id @default(cuid())
+  examId                       String   @unique
+  exam                         Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  unitDistributionJson         String // e.g. [{"unit": "Unit 1", "marks": 20, "minQuestions": 2}]
+  difficultyDistributionJson   String? // e.g. {"EASY": 30, "MEDIUM": 50, "HARD": 20}
+  questionTypeDistributionJson String? // e.g. {"MCQ": 40, "ESSAY": 60}
+  totalMarks                   Float
+  createdAt                    DateTime @default(now())
+  updatedAt                    DateTime @updatedAt
+}
+
+model Question {
+  id                  String   @id @default(cuid())
+  examId              String
+  exam                Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  prompt              String
+  type                String // "MCQ" | "MULTI_SELECT" | "SHORT_ANSWER" | "ESSAY"
+  optionsJson         String? // JSON array of strings e.g. '["Option A", "Option B", ...]'
+  correctAnswerJson   String? // JSON array or string
+  acceptedAnswersJson String? // JSON array of acceptable answers for short answer
+  points              Float    @default(10.0)
+  negativeMarks       Float    @default(0.0) // Penalties if configured
+  unit                String? // e.g. "Unit 1: Consensus Protocols"
+  difficulty          String   @default("MEDIUM") // "EASY" | "MEDIUM" | "HARD"
+  rubricNotes         String? // Notes for manual grading
+  orderIndex          Int      @default(0)
+  createdAt           DateTime @default(now())
+
+  answers       Answer[]
+  reEvaluations ReEvaluationRequest[]
+}
+
+model ExamRule {
+  id             String   @id @default(cuid())
+  examId         String
+  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  ruleKey        String // e.g. "TAB_SWITCH_LIMIT", "BROWSER_LOCK", "BACKTRACKING"
+  title          String // e.g. "Maximum Tab Switch Allowance"
+  description    String? // e.g. "Candidate session flagged if tab switched more than 3 times"
+  parameterValue String // e.g. "3", "true", "strict"
+  isActive       Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  versions ExamRuleVersion[]
+}
+
+model ExamRuleVersion {
+  id              String   @id @default(cuid())
+  examRuleId      String
+  examRule        ExamRule @relation(fields: [examRuleId], references: [id], onDelete: Cascade)
+  version         Int
+  parameterValue  String
+  changedByUserId String
+  changedByUser   User     @relation("RuleChangeAuthor", fields: [changedByUserId], references: [id])
+  changeReason    String
+  createdAt       DateTime @default(now())
+}
+
+model ExamAttempt {
+  id               String    @id @default(cuid())
+  examId           String
+  exam             Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          User      @relation("StudentAttempts", fields: [studentId], references: [id])
+  attemptNumber    Int       @default(1)
+  ruleSnapshotJson String? // Freezes rule configuration when student began
+  startedAt        DateTime  @default(now())
+  submittedAt      DateTime?
+  expiresAt        DateTime // Server-authoritative expiration timestamp
+
+  // Attempt lifecycle: "IN_PROGRESS" | "SUBMITTED" | "TIMED_OUT" | "TERMINATED"
+  status String @default("IN_PROGRESS")
+
+  // Evaluation lifecycle: "NOT_EVALUATED" | "AUTO_GRADED" | "PENDING_MANUAL" | "UNDER_REVIEW" | "EVALUATED"
+  evaluationStatus String @default("NOT_EVALUATED")
+
+  // Result lifecycle: "NOT_GENERATED" | "DRAFT" | "READY_FOR_PUBLICATION" | "PUBLISHED" | "RECHECK_REQUESTED" | "REVISED"
+  resultStatus String @default("NOT_GENERATED")
+
+  autoScore    Float   @default(0.0) // Objective marks
+  manualScore  Float   @default(0.0) // Descriptive marks
+  penaltyScore Float   @default(0.0) // Deductions for tab-switch/negative marking
+  totalScore   Float   @default(0.0) // autoScore + manualScore - penaltyScore
+  percentage   Float   @default(0.0)
+  grade        String? // "A+", "A", "B", "C", "D", "F"
+
+  isPublished Boolean   @default(false)
+  publishedAt DateTime?
+
+  feedbackComments String?
+  isGraded         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  answers         Answer[]
+  telemetryEvents ProctorTelemetryEvent[]
+  reEvaluations   ReEvaluationRequest[]
+}
+
+model Answer {
+  id             String      @id @default(cuid())
+  attemptId      String
+  attempt        ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  responseValue  String? // Student's answer (string or JSON array)
+  awardedPoints  Float?
+  isOverridden   Boolean     @default(false)
+  overrideReason String?
+  feedbackText   String?
+  savedAt        DateTime    @default(now())
+
+  @@unique([attemptId, questionId])
+}
+
+model ReEvaluationRequest {
+  id              String      @id @default(cuid())
+  attemptId       String
+  attempt         ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  courseId        String
+  course          Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  examId          String
+  exam            Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         User        @relation("StudentReEvaluations", fields: [studentId], references: [id], onDelete: Cascade)
+  questionId      String?
+  question        Question?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  reason          String
+  explanation     String
+  status          String      @default("SUBMITTED") // "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "COMPLETED"
+  originalScore   Float
+  revisedScore    Float?
+  markDifference  Float       @default(0.0)
+  reviewerId      String?
+  reviewer        User?       @relation("ReviewerReEvaluations", fields: [reviewerId], references: [id])
+  reviewerRemarks String?
+  reviewedAt      DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Notification {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type              String // "EXAM_SCHEDULED" | "SUBMISSION_CONFIRMED" | "EVALUATION_COMPLETED" | "RESULTS_PUBLISHED" | "REEVALUATION_OUTCOME"
+  title             String
+  message           String
+  link              String?
+  relatedEntityType String?
+  relatedEntityId   String?
+  isRead            Boolean   @default(false)
+  readAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([userId, isRead])
+}
+
+model ProctorTelemetryEvent {
+  id          String      @id @default(cuid())
+  attemptId   String
+  attempt     ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  eventType   String // "HEARTBEAT" | "TAB_SWITCH" | "WINDOW_BLUR" | "RECONNECTED" | "PROCTOR_INTERVENTION"
+  detailsJson String? // Additional context e.g. latency, blur count, intervention message
+  isSimulated Boolean     @default(true) // Prominently identifies telemetry as simulated
+  recordedAt  DateTime    @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action      String // e.g. "EXAM_PUBLISHED", "RULE_MODIFIED", "GRADE_SUBMITTED", "REEVALUATION_PROCESSED"
+  entityType  String // "Exam", "ExamRule", "ExamAttempt", "ReEvaluationRequest", "Course"
+  entityId    String?
+  detailsJson String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+}

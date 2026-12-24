@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+
+  --color-canvas: #FBF9F5;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F5F1EA;
+  --color-surface-hover: #EFE9DE;
+
+  --color-forest-900: #0F291E;
+  --color-forest-800: #163828;
+  --color-forest-700: #1E4D38;
+  --color-forest-600: #29684C;
+  --color-forest-100: #EBF3EE;
+  --color-forest-50: #F4F8F5;
+
+  --color-ink-primary: #18221D;
+  --color-ink-secondary: #48544E;
+  --color-ink-tertiary: #75837B;
+
+  --color-border-subtle: #E8E3DA;
+  --color-border-strong: #D5CEBF;
+
+  --color-crimson: #8C1D2F;
+  --color-crimson-bg: #FDF2F3;
+  --color-amber: #B45309;
+  --color-amber-bg: #FEF8EE;
+  --color-sage: #1B663E;
+  --color-sage-bg: #EEF7F2;
+}
+
+:root {
+  background-color: #FBF9F5;
+  color: #18221D;
+  font-family: var(--font-dm-sans), sans-serif;
+}
+
+/* Tabular numbers for clocks, counts, and grade metrics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle focus indicators meeting WCAG AA requirements */
+:focus-visible {
+  outline: 2px solid #163828;
+  outline-offset: 2px;
+}
+
+/* Persistent Left Sidebar Layout adjustment for role portals */
+@media (min-width: 1024px) {
+  aside#meridian-sidebar ~ main {
+    margin-left: 16rem;
+    width: calc(100% - 16rem);
+    max-width: none;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
